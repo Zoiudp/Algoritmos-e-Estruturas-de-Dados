@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Autocomplete: Trie vs Hash Table</title>
+<style>
+:root{--blue:#2196F3;--green:#4CAF50;--orange:#FF9800;--red:#f44336;--yellow:#FDD835;--bg:#F5F5F5;--card:#fff;--border:#E0E0E0;--text:#212121;--muted:#757575}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
+header{background:#1565C0;color:#fff;padding:22px 32px}
+header h1{font-size:20px;font-weight:700}
+header p{font-size:13px;opacity:.85;margin-top:4px}
+.wrap{max-width:1140px;margin:0 auto;padding:20px 16px}
+.bar{background:var(--card);border-radius:10px;padding:16px 20px;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.bar label{font-weight:600;white-space:nowrap}
+.bar input{padding:8px 14px;border:2px solid var(--border);border-radius:7px;font-size:16px;font-family:monospace;width:160px;transition:border-color .2s}
+.bar input:focus{outline:none;border-color:var(--blue)}
+.btn{padding:8px 20px;background:var(--blue);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer}
+.btn:hover{background:#1976D2}
+.btn:disabled{background:#9E9E9E;cursor:not-allowed}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 12px;background:#E3F2FD;color:#1565C0;border-radius:16px;font-size:12px;font-family:monospace;cursor:pointer}
+.chip:hover{background:#BBDEFB}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden}
+.ph{padding:14px 18px;border-bottom:1px solid #F0F0F0;display:flex;align-items:center;justify-content:space-between}
+.ph h2{font-size:15px;font-weight:700}
+.badge{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700}
+.bt{background:#E8F5E9;color:#2E7D32}
+.bh{background:#FFF3E0;color:#E65100}
+.pb{padding:14px 16px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.li{display:flex;align-items:center;gap:5px;font-size:12px}
+.ld{width:12px;height:12px;border-radius:50%}
+svg#trie-svg{width:100%;height:auto;display:block}
+.hash-entry{display:flex;align-items:center;padding:7px 10px;margin:3px 0;border-radius:7px;border:2px solid var(--border);transition:all .25s;font-family:monospace;font-size:14px}
+.hash-entry .key{flex:1;font-weight:600}
+.hash-entry .status{font-size:16px;margin-left:6px;min-width:22px;text-align:center}
+.hcheck{background:#FFF9C4;border-color:#F9A825}
+.hmatch{background:#E8F5E9;border-color:var(--green)}
+.hnomatch{opacity:.4}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sc{background:#F8F9FA;border-radius:7px;padding:10px 14px}
+.sc .lbl{font-size:11px;color:var(--muted);margin-bottom:2px}
+.sc .val{font-size:22px;font-weight:700}
+.st{border-left:4px solid var(--green)}
+.sh{border-left:4px solid var(--orange)}
+.rbox{margin-top:10px;padding:10px 12px;background:#F0F7FF;border-radius:7px;font-size:13px;min-height:40px}
+.rbox code{background:#DCEEFB;padding:1px 5px;border-radius:3px;font-size:13px}
+.insight{background:#1565C0;color:#fff;border-radius:10px;padding:18px 22px}
+.insight h3{font-size:15px;margin-bottom:12px}
+.ig{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.ii{background:rgba(255,255,255,.13);border-radius:8px;padding:12px}
+.ii .m{font-size:26px;font-weight:700}
+.ii .d{font-size:12px;opacity:.85;margin-top:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Autocomplete: Trie vs Hash Table</h1>
+  <p>Veja em tempo real como cada estrutura responde a uma busca por prefixo</p>
+</header>
+<div class="wrap">
+  <div class="bar">
+    <label>Prefixo:</label>
+    <input type="text" id="inp" placeholder="ex: cas" maxlength="12">
+    <button class="btn" id="btn" onclick="run()">Buscar</button>
+    <div class="chips">
+      <span class="chip" onclick="go('c')">c</span>
+      <span class="chip" onclick="go('ca')">ca</span>
+      <span class="chip" onclick="go('cas')">cas</span>
+      <span class="chip" onclick="go('cam')">cam</span>
+      <span class="chip" onclick="go('carro')">carro</span>
+      <span class="chip" onclick="go('xyz')">xyz</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- Trie -->
+    <div class="panel">
+      <div class="ph"><h2>🌳 Trie</h2><span class="badge bt">O(m) — tamanho do prefixo</span></div>
+      <div class="pb">
+        <div class="legend">
+          <div class="li"><div class="ld" style="background:#FF9800"></div>Raiz</div>
+          <div class="li"><div class="ld" style="background:#2196F3"></div>Intermediário</div>
+          <div class="li"><div class="ld" style="background:#4CAF50"></div>Fim de palavra</div>
+          <div class="li"><div class="ld" style="background:#FDD835"></div>Caminho buscado</div>
+        </div>
+        <svg id="trie-svg" viewBox="0 0 560 720" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="stats">
+          <div class="sc st"><div class="lbl">Nós visitados</div><div class="val" id="tsteps">—</div></div>
+          <div class="sc st"><div class="lbl">Resultados</div><div class="val" id="tcount">—</div></div>
+        </div>
+        <div class="rbox" id="tbox"><em style="color:#999">Digite um prefixo e clique em Buscar</em></div>
+      </div>
+    </div>
+
+    <!-- Hash -->
+    <div class="panel">
+      <div class="ph"><h2>🗂️ Hash Table</h2><span class="badge bh">O(N) — número de chaves</span></div>
+      <div class="pb">
+        <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Hash tables são ótimas para busca <strong>exata</strong>, mas para prefixos precisam verificar <strong>todas</strong> as chaves.</p>
+        <div id="hlist"></div>
+        <div class="stats">
+          <div class="sc sh"><div class="lbl">Verificações</div><div class="val" id="hsteps">—</div></div>
+          <div class="sc sh"><div class="lbl">Resultados</div><div class="val" id="hcount">—</div></div>
+        </div>
+        <div class="rbox" id="hbox"><em style="color:#999">Digite um prefixo e clique em Buscar</em></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <h3>Por que a Trie vence na busca por prefixo?</h3>
+    <div class="ig">
+      <div class="ii"><div class="m">O(m)</div><div class="d">Trie: m = tamanho do prefixo. Independe do número de palavras armazenadas.</div></div>
+      <div class="ii"><div class="m">O(N)</div><div class="d">Hash Table: precisa checar todas as N chaves para encontrar prefixos.</div></div>
+      <div class="ii"><div class="m">1M → 3</div><div class="d">Com 1 milhão de palavras, buscar "cas" ainda exige apenas 3 passos na Trie.</div></div>
+      <div class="ii"><div class="m">1M → 1M</div><div class="d">A Hash Table verificaria todas as 1 milhão de entradas sem exceção.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NODES=[
+  {id:0,ch:"R",x:275,y:50, isEnd:false,word:""},
+  {id:1,ch:"c",x:275,y:120,isEnd:false,word:""},
+  {id:2,ch:"a",x:275,y:190,isEnd:false,word:""},
+  {id:3,ch:"m",x:95, y:260,isEnd:false,word:""},
+  {id:4,ch:"a",x:50, y:330,isEnd:true, word:"cama"},
+  {id:5,ch:"p",x:140,y:330,isEnd:false,word:""},
+  {id:6,ch:"o",x:140,y:400,isEnd:true, word:"campo"},
+  {id:7,ch:"n",x:230,y:260,isEnd:true, word:"can"},
+  {id:8,ch:"t",x:230,y:330,isEnd:false,word:""},
+  {id:9,ch:"o",x:230,y:400,isEnd:true, word:"canto"},
+  {id:10,ch:"r",x:320,y:260,isEnd:false,word:""},
+  {id:11,ch:"r",x:320,y:330,isEnd:false,word:""},
+  {id:12,ch:"o",x:320,y:400,isEnd:true, word:"carro"},
+  {id:13,ch:"s",x:455,y:260,isEnd:false,word:""},
+  {id:14,ch:"a",x:455,y:330,isEnd:true, word:"casa"},
+  {id:15,ch:"c",x:410,y:400,isEnd:false,word:""},
+  {id:16,ch:"o",x:410,y:470,isEnd:true, word:"casaco"},
+  {id:17,ch:"m",x:500,y:400,isEnd:false,word:""},
+  {id:18,ch:"e",x:500,y:470,isEnd:false,word:""},
+  {id:19,ch:"n",x:500,y:540,isEnd:false,word:""},
+  {id:20,ch:"t",x:500,y:610,isEnd:false,word:""},
+  {id:21,ch:"o",x:500,y:680,isEnd:true, word:"casamento"},
+];
+const EDGES=[[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[2,7],[7,8],[8,9],[2,10],[10,11],[11,12],[2,13],[13,14],[14,15],[15,16],[14,17],[17,18],[18,19],[19,20],[20,21]];
+const CHILDREN={0:{"c":1},1:{"a":2},2:{"m":3,"n":7,"r":10,"s":13},3:{"a":4,"p":5},5:{"o":6},7:{"t":8},8:{"o":9},10:{"r":11},11:{"o":12},13:{"a":14},14:{"c":15,"m":17},15:{"o":16},17:{"e":18},18:{"n":19},19:{"t":20},20:{"o":21}};
+const WORDS=["carro","casa","casaco","casamento","cama","campo","can","canto"];
+
+function buildSVG(){
+  const svg=document.getElementById("trie-svg");
+  svg.innerHTML="";
+  const ns="http://www.w3.org/2000/svg";
+  for(const[a,b]of EDGES){
+    const na=NODES[a],nb=NODES[b];
+    const l=document.createElementNS(ns,"line");
+    l.setAttribute("x1",na.x);l.setAttribute("y1",na.y);
+    l.setAttribute("x2",nb.x);l.setAttribute("y2",nb.y);
+    l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","1.5");
+    l.id=`e${a}-${b}`;svg.appendChild(l);
+  }
+  for(const n of NODES){
+    const g=document.createElementNS(ns,"g");g.id=`n${n.id}`;
+    const c=document.createElementNS(ns,"circle");
+    c.setAttribute("cx",n.x);c.setAttribute("cy",n.y);c.setAttribute("r","18");
+    const fill=n.id===0?"#FF9800":n.isEnd?"#4CAF50":"#2196F3";
+    c.setAttribute("fill",fill);c.setAttribute("data-fill",fill);
+    c.setAttribute("stroke","white");c.setAttribute("stroke-width","2");
+    const t=document.createElementNS(ns,"text");
+    t.setAttribute("x",n.x);t.setAttribute("y",n.y);
+    t.setAttribute("text-anchor","middle");t.setAttribute("dominant-baseline","central");
+    t.setAttribute("fill","white");t.setAttribute("font-size","11");
+    t.setAttribute("font-weight","bold");t.textContent=n.ch;
+    g.appendChild(c);g.appendChild(t);svg.appendChild(g);
+  }
+}
+
+function buildHash(){
+  const d=document.getElementById("hlist");d.innerHTML="";
+  WORDS.forEach((w,i)=>{
+    const div=document.createElement("div");div.className="hash-entry";div.id=`h${i}`;
+    div.innerHTML=`<span class="key">"${w}"</span><span class="status">·</span>`;
+    d.appendChild(div);
+  });
+}
+
+function collectWords(id){
+  const r=[];
+  if(NODES[id].isEnd)r.push(NODES[id].word);
+  for(const cid of Object.values(CHILDREN[id]||{}))r.push(...collectWords(cid));
+  return r;
+}
+
+function trieSearch(prefix){
+  const path=[0];let cur=0;
+  for(const ch of prefix){
+    const cm=CHILDREN[cur]||{};
+    if(ch in cm){cur=cm[ch];path.push(cur);}
+    else return{path,found:false,words:[]};
+  }
+  return{path,found:true,words:collectWords(cur),end:cur};
+}
+
+function hlNode(id,color){
+  const c=document.querySelector(`#n${id} circle`);
+  if(c){c.setAttribute("fill",color);c.setAttribute("r","21");}
+}
+function hlEdge(a,b,color){
+  const l=document.getElementById(`e${a}-${b}`);
+  if(l){l.setAttribute("stroke",color);l.setAttribute("stroke-width","3");}
+}
+function resetAll(){
+  for(const n of NODES){
+    const c=document.querySelector(`#n${n.id} circle`);
+    if(c){c.setAttribute("fill",c.getAttribute("data-fill"));c.setAttribute("r","18");}
+  }
+  for(const[a,b]of EDGES){
+    const l=document.getElementById(`e${a}-${b}`);
+    if(l){l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","1.5");}
+  }
+  document.querySelectorAll(".hash-entry").forEach(el=>{
+    el.className="hash-entry";el.querySelector(".status").textContent="·";
+  });
+}
+
+let timers=[];
+function clear(){timers.forEach(clearTimeout);timers=[];}
+
+function run(){
+  clear();resetAll();
+  const prefix=document.getElementById("inp").value.toLowerCase().trim();
+  const btn=document.getElementById("btn");btn.disabled=true;
+  ["tsteps","tcount","hsteps","hcount"].forEach(id=>document.getElementById(id).textContent="—");
+  document.getElementById("tbox").innerHTML='<em style="color:#999">Buscando…</em>';
+  document.getElementById("hbox").innerHTML='<em style="color:#999">Buscando…</em>';
+  if(!prefix){btn.disabled=false;return;}
+
+  const{path,found,words}=trieSearch(prefix);
+  const TSTEP=480,HSTEP=370;
+
+  // Trie animation
+  path.forEach((nid,i)=>{
+    timers.push(setTimeout(()=>{
+      hlNode(nid,"#FDD835");
+      if(i>0)hlEdge(path[i-1],nid,"#FDD835");
+      document.getElementById("tsteps").textContent=i+1;
+      if(i===path.length-1){
+        if(found){
+          function showSub(id,d){
+            timers.push(setTimeout(()=>hlNode(id,"#66BB6A"),d));
+            let nd=d+100;
+            for(const cid of Object.values(CHILDREN[id]||{})){
+              hlEdge(id,cid,"#66BB6A");showSub(cid,nd);nd+=80;
+            }
+          }
+          showSub(path[path.length-1],0);
+        }
+        timers.push(setTimeout(()=>{
+          document.getElementById("tcount").textContent=words.length;
+          document.getElementById("tbox").innerHTML=found&&words.length?
+            `<strong>Encontradas:</strong> ${words.map(w=>`<code>${w}</code>`).join(", ")}`:
+            `<em style="color:#F44336">Prefixo "${prefix}" não encontrado.</em>`;
+        },300));
+      }
+    },i*TSTEP));
+  });
+
+  // Hash animation (parallel)
+  WORDS.forEach((word,i)=>{
+    timers.push(setTimeout(()=>{
+      const el=document.getElementById(`h${i}`);
+      el.className="hash-entry hcheck";el.querySelector(".status").textContent="🔍";
+      timers.push(setTimeout(()=>{
+        const ok=word.startsWith(prefix);
+        el.className=`hash-entry ${ok?"hmatch":"hnomatch"}`;
+        el.querySelector(".status").textContent=ok?"✅":"✗";
+        if(i===WORDS.length-1){
+          const matched=WORDS.filter(w=>w.startsWith(prefix));
+          document.getElementById("hsteps").textContent=WORDS.length;
+          document.getElementById("hcount").textContent=matched.length;
+          document.getElementById("hbox").innerHTML=matched.length?
+            `<strong>Encontradas:</strong> ${matched.map(w=>`<code>${w}</code>`).join(", ")}`:
+            `<em style="color:#F44336">Nenhuma chave começa com "${prefix}".</em>`;
+          btn.disabled=false;
+        }
+      },260));
+    },i*HSTEP));
+  });
+}
+
+function go(p){document.getElementById("inp").value=p;run();}
+buildSVG();buildHash();
+</script>
+</body>
+</html>

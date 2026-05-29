@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Roteamento IP com Trie — Longest Prefix Match</title>
+<style>
+:root{--blue:#2196F3;--green:#4CAF50;--orange:#FF9800;--red:#f44336;--yellow:#FDD835;--bg:#F5F5F5;--card:#fff;--border:#E0E0E0;--text:#212121;--muted:#757575}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
+header{background:#0D47A1;color:#fff;padding:22px 32px}
+header h1{font-size:20px;font-weight:700}
+header p{font-size:13px;opacity:.85;margin-top:4px}
+.wrap{max-width:1140px;margin:0 auto;padding:20px 16px}
+.bar{background:var(--card);border-radius:10px;padding:16px 20px;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.bar label{font-weight:600;white-space:nowrap}
+.btn{padding:8px 20px;background:var(--blue);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer}
+.btn:hover{background:#1976D2}
+.btn:disabled{background:#9E9E9E;cursor:not-allowed}
+.chip{padding:5px 12px;background:#E3F2FD;color:#1565C0;border-radius:16px;font-size:12px;font-family:monospace;cursor:pointer;border:none}
+.chip:hover{background:#BBDEFB}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden}
+.ph{padding:14px 18px;border-bottom:1px solid #F0F0F0;display:flex;align-items:center;justify-content:space-between}
+.ph h2{font-size:15px;font-weight:700}
+.badge{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700}
+.bl{background:#FFF3E0;color:#E65100}
+.bt{background:#E8F5E9;color:#2E7D32}
+.pb{padding:14px 16px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#F5F5F5;padding:8px 10px;text-align:left;font-size:12px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--border)}
+td{padding:8px 10px;border-bottom:1px solid #F5F5F5;transition:background .25s}
+tr.route-row{transition:all .3s}
+tr.checking td{background:#FFF9C4}
+tr.matched td{background:#E8F5E9}
+tr.winner td{background:#C8E6C9;font-weight:700}
+tr.nomatch td{opacity:.4}
+.prefix-col{font-family:monospace;font-weight:600}
+.iface-col{color:#1565C0;font-weight:600}
+.steps-col{text-align:center;font-size:18px;min-width:30px}
+svg#rsv{width:100%;height:auto;display:block}
+.node-g circle{transition:fill .3s}
+.rbox{margin-top:14px;border-radius:8px;padding:14px 16px;font-size:14px;min-height:52px;display:flex;align-items:center;gap:10px}
+.rbox.idle{background:#F5F5F5;color:var(--muted)}
+.rbox.found{background:#E8F5E9;border:2px solid var(--green)}
+.rbox.notfound{background:#FFEBEE;border:2px solid var(--red)}
+.result-icon{font-size:24px}
+.result-text strong{font-size:15px}
+.result-text small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.insight{background:#0D47A1;color:#fff;border-radius:10px;padding:18px 22px}
+.insight h3{font-size:15px;margin-bottom:12px}
+.ig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.ii{background:rgba(255,255,255,.13);border-radius:8px;padding:12px}
+.ii .m{font-size:26px;font-weight:700}
+.ii .d{font-size:12px;opacity:.85;margin-top:3px}
+.step-label{font-size:10px;fill:#555;font-family:monospace}
+</style>
+</head>
+<body>
+<header>
+  <h1>Roteamento IP com Trie — Longest Prefix Match</h1>
+  <p>Como roteadores encontram a rota mais específica usando uma Trie</p>
+</header>
+<div class="wrap">
+
+  <div class="bar">
+    <label>Destino do pacote:</label>
+    <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="chip" onclick="route('192.168.1.100')">192.168.1.100</button>
+      <button class="chip" onclick="route('192.168.1.50')">192.168.1.50</button>
+      <button class="chip" onclick="route('192.168.2.1')">192.168.2.1</button>
+      <button class="chip" onclick="route('10.5.3.1')">10.5.3.1</button>
+      <button class="chip" onclick="route('8.8.8.8')">8.8.8.8</button>
+    </div>
+    <button class="btn" id="rbtn" style="margin-left:auto" onclick="route(currentIP)">Rotear</button>
+  </div>
+
+  <div class="grid">
+    <!-- Linear scan -->
+    <div class="panel">
+      <div class="ph"><h2>🔍 Varredura Linear</h2><span class="badge bl">O(N) — verifica todas as rotas</span></div>
+      <div class="pb">
+        <table>
+          <thead>
+            <tr><th>Prefixo</th><th>Interface</th><th>Descrição</th><th style="text-align:center">Status</th></tr>
+          </thead>
+          <tbody id="rtable"></tbody>
+        </table>
+        <div class="rbox idle" id="lbox">
+          <span class="result-icon">⏳</span>
+          <div class="result-text"><strong>Aguardando…</strong><small>Selecione um IP acima</small></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trie -->
+    <div class="panel">
+      <div class="ph"><h2>🌳 Trie — Longest Prefix Match</h2><span class="badge bt">O(D) — profundidade do prefixo</span></div>
+      <div class="pb">
+        <svg id="rsv" viewBox="0 0 500 510" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="rbox idle" id="tbox">
+          <span class="result-icon">⏳</span>
+          <div class="result-text"><strong>Aguardando…</strong><small>Selecione um IP acima</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <h3>Por que usar Trie para roteamento?</h3>
+    <div class="ig">
+      <div class="ii"><div class="m">O(D)</div><div class="d">Trie: D = número de octetos do prefixo mais longo. IPv4 = máximo 4 octetos.</div></div>
+      <div class="ii"><div class="m">O(N)</div><div class="d">Varredura linear: precisa checar todas as N entradas da tabela de rotas.</div></div>
+      <div class="ii"><div class="m">900 mil</div><div class="d">Número de rotas na tabela BGP da internet. Trie ainda faz O(32) no pior caso.</div></div>
+      <div class="ii"><div class="m">Longest</div><div class="d">A rota mais específica (maior prefixo) sempre vence — exatamente o que a Trie rastreia durante o percurso.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ROUTES=[
+  {id:"r0", prefix:"0.0.0.0/0",  iface:"eth0",desc:"Gateway padrão (Internet)"},
+  {id:"r1", prefix:"10.0.0.0/8", iface:"eth1",desc:"Rede corporativa"},
+  {id:"r2", prefix:"192.168.0.0/16",iface:"eth2",desc:"Rede local (LAN)"},
+  {id:"r3", prefix:"192.168.1.0/24",iface:"eth3",desc:"Subrede de servidores"},
+  {id:"r4", prefix:"192.168.1.100/32",iface:"eth4",desc:"Host específico"},
+];
+
+// Trie nodes (x,y in SVG space)
+const RNODES={
+  root:{id:"root",label:"/ (padrão)",sub:"0.0.0.0/0 → eth0",x:220,y:55, route:ROUTES[0],children:{"10":"n10","192":"n192"}},
+  n10: {id:"n10", label:"10.*",     sub:"10.0.0.0/8 → eth1",  x:80, y:160,route:ROUTES[1],children:{}},
+  n192:{id:"n192",label:"192",      sub:null,                  x:360,y:160,route:null,     children:{"168":"n168"}},
+  n168:{id:"n168",label:"168",      sub:"192.168.0.0/16 → eth2",x:360,y:265,route:ROUTES[2],children:{"1":"n1"}},
+  n1:  {id:"n1",  label:"1",        sub:"192.168.1.0/24 → eth3",x:360,y:370,route:ROUTES[3],children:{"100":"n100"}},
+  n100:{id:"n100",label:"100",      sub:"192.168.1.100/32 → eth4",x:360,y:470,route:ROUTES[4],children:{}},
+};
+const REDGES=[
+  {f:"root",t:"n10", lx:140,ly:110},
+  {f:"root",t:"n192",lx:305,ly:110},
+  {f:"n192",t:"n168",lx:370,ly:215},
+  {f:"n168",t:"n1",  lx:370,ly:320},
+  {f:"n1",  t:"n100",lx:370,ly:422},
+];
+
+function buildRouteSVG(){
+  const svg=document.getElementById("rsv");
+  svg.innerHTML="";
+  const ns="http://www.w3.org/2000/svg";
+
+  for(const e of REDGES){
+    const f=RNODES[e.f],t=RNODES[e.t];
+    const l=document.createElementNS(ns,"line");
+    l.setAttribute("x1",f.x);l.setAttribute("y1",f.y);
+    l.setAttribute("x2",t.x);l.setAttribute("y2",t.y);
+    l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","2");
+    l.id=`re-${e.f}-${e.t}`;svg.appendChild(l);
+    // edge label
+    const tx=document.createElementNS(ns,"text");
+    tx.setAttribute("x",e.lx);tx.setAttribute("y",e.ly);
+    tx.setAttribute("text-anchor","middle");tx.setAttribute("font-size","10");
+    tx.setAttribute("fill","#888");tx.setAttribute("font-family","monospace");
+    tx.id=`rl-${e.f}-${e.t}`;tx.textContent=t.label;
+    svg.appendChild(tx);
+  }
+
+  for(const [,n] of Object.entries(RNODES)){
+    const g=document.createElementNS(ns,"g");g.id=`rn-${n.id}`;g.classList.add("node-g");
+    const hasRoute=!!n.route;
+    const fill=n.id==="root"?"#FF9800":hasRoute?"#4CAF50":"#2196F3";
+    const r=n.id==="root"?26:22;
+
+    const c=document.createElementNS(ns,"circle");
+    c.setAttribute("cx",n.x);c.setAttribute("cy",n.y);c.setAttribute("r",r);
+    c.setAttribute("fill",fill);c.setAttribute("data-fill",fill);
+    c.setAttribute("stroke","white");c.setAttribute("stroke-width","2.5");
+
+    const t=document.createElementNS(ns,"text");
+    t.setAttribute("x",n.x);t.setAttribute("y",n.y);
+    t.setAttribute("text-anchor","middle");t.setAttribute("dominant-baseline","central");
+    t.setAttribute("fill","white");t.setAttribute("font-size","10");
+    t.setAttribute("font-weight","bold");t.textContent=n.label;
+
+    g.appendChild(c);g.appendChild(t);
+    if(n.sub){
+      const s=document.createElementNS(ns,"text");
+      s.setAttribute("x",n.x+r+6);s.setAttribute("y",n.y+1);
+      s.setAttribute("dominant-baseline","central");
+      s.setAttribute("font-size","10");s.setAttribute("fill","#555");
+      s.setAttribute("font-family","monospace");s.id=`rs-${n.id}`;
+      s.textContent=n.sub;svg.appendChild(s);
+    }
+    svg.appendChild(g);
+  }
+}
+
+function buildRouteTable(){
+  const tb=document.getElementById("rtable");tb.innerHTML="";
+  for(const r of ROUTES){
+    const tr=document.createElement("tr");tr.className="route-row";tr.id=r.id;
+    tr.innerHTML=`<td class="prefix-col">${r.prefix}</td><td class="iface-col">${r.iface}</td><td>${r.desc}</td><td class="steps-col">·</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function ipMatches(ip,prefix){
+  const[net,bits]=prefix.split("/");
+  const b=parseInt(bits);
+  if(b===0)return true;
+  function toNum(s){return s.split(".").reduce((a,o)=>(a<<8)|parseInt(o),0)>>>0;}
+  const mask=b===32?0xFFFFFFFF:(((1<<b)-1)<<(32-b))>>>0;
+  return(toNum(ip)&mask)===(toNum(net)&mask);
+}
+
+function routeIP(ip){
+  const octets=ip.split(".");
+  let cur="root";
+  const path=["root"];
+  const matches=[];
+  if(RNODES.root.route)matches.push({nodeId:"root",route:RNODES.root.route});
+  for(const oct of octets){
+    const ch=RNODES[cur]?.children||{};
+    if(oct in ch){
+      cur=ch[oct];path.push(cur);
+      if(RNODES[cur].route)matches.push({nodeId:cur,route:RNODES[cur].route});
+    }else break;
+  }
+  return{path,matches,winner:matches[matches.length-1]||null};
+}
+
+function hlRNode(id,color,r){
+  const c=document.querySelector(`#rn-${id} circle`);
+  if(c){c.setAttribute("fill",color);if(r)c.setAttribute("r",r);}
+}
+function hlREdge(f,t,color){
+  const l=document.getElementById(`re-${f}-${t}`);
+  if(l){l.setAttribute("stroke",color);l.setAttribute("stroke-width","3.5");}
+}
+function resetRoute(){
+  for(const[,n]of Object.entries(RNODES)){
+    const c=document.querySelector(`#rn-${n.id} circle`);
+    if(c){c.setAttribute("fill",c.getAttribute("data-fill"));c.setAttribute("r",n.id==="root"?"26":"22");}
+  }
+  for(const e of REDGES){
+    const l=document.getElementById(`re-${e.f}-${e.t}`);
+    if(l){l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","2");}
+  }
+  document.querySelectorAll(".route-row").forEach(tr=>{
+    tr.className="route-row";tr.querySelector(".steps-col").textContent="·";
+  });
+  document.getElementById("lbox").className="rbox idle";
+  document.getElementById("lbox").innerHTML='<span class="result-icon">⏳</span><div class="result-text"><strong>Analisando…</strong></div>';
+  document.getElementById("tbox").className="rbox idle";
+  document.getElementById("tbox").innerHTML='<span class="result-icon">⏳</span><div class="result-text"><strong>Percorrendo Trie…</strong></div>';
+}
+
+let timers=[];
+let currentIP="192.168.1.100";
+
+function route(ip){
+  currentIP=ip;
+  timers.forEach(clearTimeout);timers=[];
+  resetRoute();
+
+  const{path,matches,winner}=routeIP(ip);
+  const TSTEP=600,LSTEP=450;
+
+  // Trie animation
+  path.forEach((nid,i)=>{
+    timers.push(setTimeout(()=>{
+      hlRNode(nid,"#FDD835",nid==="root"?28:24);
+      if(i>0){
+        const prev=path[i-1];
+        hlREdge(prev,nid,"#FDD835");
+      }
+      if(RNODES[nid].route){
+        timers.push(setTimeout(()=>hlRNode(nid,"#66BB6A",nid==="root"?28:24),200));
+      }
+      if(i===path.length-1){
+        timers.push(setTimeout(()=>{
+          const box=document.getElementById("tbox");
+          if(winner){
+            box.className="rbox found";
+            box.innerHTML=`<span class="result-icon">✅</span><div class="result-text"><strong>${winner.route.prefix} → ${winner.route.iface}</strong><small>${winner.route.desc} · ${matches.length} rota(s) corresponderam · mais específica vence</small></div>`;
+          }else{
+            box.className="rbox notfound";
+            box.innerHTML=`<span class="result-icon">❌</span><div class="result-text"><strong>Sem rota</strong><small>Nenhuma entrada corresponde ao IP ${ip}</small></div>`;
+          }
+        },400));
+      }
+    },i*TSTEP));
+  });
+
+  // Linear scan animation
+  ROUTES.forEach((r,i)=>{
+    timers.push(setTimeout(()=>{
+      const tr=document.getElementById(r.id);
+      tr.className="route-row checking";
+      tr.querySelector(".steps-col").textContent="🔍";
+      timers.push(setTimeout(()=>{
+        const ok=ipMatches(ip,r.prefix);
+        const isWinner=ok&&winner&&winner.route.id===r.id;
+        tr.className=`route-row ${isWinner?"winner":ok?"matched":"nomatch"}`;
+        tr.querySelector(".steps-col").textContent=ok?(isWinner?"🏆":"✅"):"✗";
+        if(i===ROUTES.length-1){
+          timers.push(setTimeout(()=>{
+            const box=document.getElementById("lbox");
+            if(winner){
+              box.className="rbox found";
+              box.innerHTML=`<span class="result-icon">✅</span><div class="result-text"><strong>${winner.route.prefix} → ${winner.route.iface}</strong><small>Todas as ${ROUTES.length} entradas foram verificadas</small></div>`;
+            }
+          },300));
+        }
+      },300));
+    },i*LSTEP));
+  });
+}
+
+buildRouteSVG();
+buildRouteTable();
+</script>
+</body>
+</html>
