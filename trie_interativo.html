@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Trie — Visualizador Interativo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #EEF1F7;
+  --bg2: #FFFFFF;
+  --bg3: #F4F7FC;
+  --border: #DDE4EF;
+  --border2: #C9D3E2;
+  --accent: #2F6FE0;
+  --accent-d: #2358BD;
+  --accent2: #0F9D63;
+  --accent3: #C2890B;
+  --accent4: #D64545;
+  --text: #1B2333;
+  --muted: #6B7280;
+  --muted2: #4F5A70;
+  --node-r: 18;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-head: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  background: linear-gradient(135deg,#EEF1F7,#E7ECF6);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+/* ── Header ── */
+header {
+  border-bottom: 1px solid var(--border);
+  padding: 18px 32px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--bg2);
+}
+.logo {
+  font-family: var(--font-head);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--accent);
+}
+.logo span { color: var(--accent2); }
+.tagline { color: var(--muted); font-size: 0.78rem; }
+
+/* ── Layout ── */
+.shell {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  height: calc(100vh - 57px);
+  overflow: hidden;
+}
+.sidebar {
+  border-right: 1px solid var(--border);
+  background: var(--bg2);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.main {
+  display: grid;
+  grid-template-rows: 1fr 260px;
+  overflow: hidden;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+/* ── Sidebar Sections ── */
+.section {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.section-title {
+  font-family: var(--font-head);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+
+/* ── Input / Buttons ── */
+.input-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+input[type=text] {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color .15s;
+}
+input[type=text]:focus { border-color: var(--accent); }
+.btn {
+  background: transparent;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 7px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary:hover { background: var(--accent-d); border-color: var(--accent-d); }
+.btn.danger { background: var(--accent4); border-color: var(--accent4); color: #fff; }
+.btn.danger:hover { background: #c23b3b; }
+.btn.success { background: var(--accent2); border-color: var(--accent2); color: #fff; }
+.btn.success:hover { background: #0c7d4f; }
+.btn.warn { background: var(--accent3); border-color: var(--accent3); color: #fff; }
+.btn.warn:hover { background: #a8780a; }
+
+/* ── Words list ── */
+.word-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chip {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  color: var(--muted2);
+  cursor: pointer;
+  transition: all .12s;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.chip.active { border-color: var(--accent2); color: var(--accent2); background: rgba(15,157,99,0.08); }
+
+/* ── Status log ── */
+.log-entry {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.log-entry:last-child { border-bottom: none; }
+.log-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.badge-insert { background: rgba(47,111,224,.14); color: var(--accent); }
+.badge-search { background: rgba(194,137,11,.16); color: #9A6B07; }
+.badge-delete { background: rgba(214,69,69,.14); color: var(--accent4); }
+.badge-prefix { background: rgba(15,157,99,.14); color: var(--accent2); }
+.badge-auto   { background: rgba(91,111,176,.16); color: #4D5DA8; }
+.badge-count  { background: rgba(79,90,112,.14); color: #4F5A70; }
+.log-msg { color: var(--text); }
+.log-ok  { color: var(--accent2); }
+.log-no  { color: var(--accent4); }
+.log-res { color: var(--accent3); }
+
+/* ── SVG canvas ── */
+.canvas-wrap {
+  overflow: auto;
+  padding: 24px;
+  position: relative;
+}
+#trie-svg {
+  display: block;
+  min-width: 400px;
+}
+
+/* ── Complexity panel ── */
+.complexity-panel {
+  border-top: 1px solid var(--border);
+  background: var(--bg2);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.complexity-inner {
+  display: flex;
+  gap: 0;
+  height: 100%;
+}
+.method-card {
+  flex: 0 0 auto;
+  min-width: 170px;
+  max-width: 200px;
+  border-right: 1px solid var(--border);
+  padding: 16px 16px 14px;
+  cursor: pointer;
+  transition: background .15s;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.method-card:hover { background: var(--bg3); }
+.method-card.active { background: var(--bg3); border-top: 2px solid var(--accent); padding-top: 14px; }
+.method-name {
+  font-family: var(--font-head);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.method-sig {
+  font-size: 0.7rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.complexity-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.badge-o {
+  font-size: 0.7rem;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+.time-b  { background: rgba(47,111,224,.12); color: var(--accent); border: 1px solid rgba(47,111,224,.28); }
+.space-b { background: rgba(194,137,11,.12); color: #9A6B07; border: 1px solid rgba(194,137,11,.28); }
+.extra-b { background: rgba(15,157,99,.12); color: var(--accent2); border: 1px solid rgba(15,157,99,.26); }
+
+.detail-panel {
+  flex: 1;
+  padding: 18px 22px;
+  min-width: 320px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+}
+.detail-title {
+  font-family: var(--font-head);
+  font-size: 1.0rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.detail-text {
+  font-size: 0.8rem;
+  color: var(--muted2);
+  line-height: 1.75;
+}
+.detail-text strong { color: var(--text); font-weight: 500; }
+.detail-text code {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 3px;
+  padding: 1px 5px;
+  font-size: 0.78rem;
+  color: var(--accent2);
+}
+.step-list {
+  list-style: none;
+  counter-reset: steps;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.step-list li {
+  counter-increment: steps;
+  font-size: 0.78rem;
+  color: var(--muted2);
+  line-height: 1.6;
+  padding-left: 22px;
+  position: relative;
+}
+.step-list li::before {
+  content: counter(steps);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(47,111,224,.14);
+  border-radius: 3px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ── SVG node styles ── */
+.node-circle { transition: fill .25s, r .2s, stroke .25s; }
+.node-label  { font-family: 'JetBrains Mono', monospace; pointer-events: none; }
+.edge-line   { transition: stroke .25s, stroke-width .25s; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">trie<span>.</span>viz</div>
+  <div class="tagline">visualizador interativo · Python implementation · análise de complexidade</div>
+</header>
+
+<div class="shell">
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+
+    <div class="section">
+      <div class="section-title">Inserir palavra</div>
+      <div class="input-row">
+        <input type="text" id="inp-insert" placeholder="ex: casaco" maxlength="14"
+          onkeydown="if(event.key==='Enter') doInsert()"/>
+        <button class="btn primary" onclick="doInsert()">insert()</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Operações</div>
+      <div class="input-row">
+        <input type="text" id="inp-op" placeholder="palavra ou prefixo…" maxlength="14"
+          onkeydown="if(event.key==='Enter') doSearch()"/>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="btn warn"    onclick="doSearch()">search()</button>
+        <button class="btn success" onclick="doPrefix()">starts_with()</button>
+        <button class="btn"         onclick="doCount()">count_prefix()</button>
+        <button class="btn"         onclick="doAuto()">autocomplete()</button>
+        <button class="btn danger"  onclick="doDelete()">delete()</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Palavras na trie <span id="word-count" style="color:var(--accent)">0</span></div>
+      <div class="word-chips" id="word-chips"></div>
+    </div>
+
+    <div class="section" style="flex:1;overflow-y:auto;min-height:120px;">
+      <div class="section-title">Log de operações</div>
+      <div id="log-area"></div>
+    </div>
+
+    <div class="section" style="padding:12px 20px;">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="btn" onclick="loadDefaults()" style="flex:1;font-size:0.75rem;">carregar exemplos</button>
+        <button class="btn danger" onclick="clearAll()" style="font-size:0.75rem;">limpar tudo</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <div class="main">
+    <div class="canvas-wrap" id="canvas-wrap">
+      <svg id="trie-svg" viewBox="0 0 800 400"></svg>
+    </div>
+
+    <!-- ── COMPLEXITY ── -->
+    <div class="complexity-panel">
+      <div class="complexity-inner" id="complexity-inner">
+        <!-- filled by JS -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════
+   TRIE IMPLEMENTATION (Python-faithful in JS)
+══════════════════════════════════════════════ */
+class TrieNode {
+  constructor() {
+    this.children = {};
+    this.isEnd = false;
+    this.count = 0;
+    this.id = Math.random().toString(36).slice(2, 8);
+  }
+}
+
+class Trie {
+  constructor() { this.root = new TrieNode(); this.words = new Set(); }
+
+  insert(word) {
+    if(!word) return false;
+    word = word.toLowerCase();
+    let node = this.root;
+    for(const ch of word) {
+      if(!node.children[ch]) node.children[ch] = new TrieNode();
+      node = node.children[ch];
+      node.count++;
+    }
+    const isNew = !node.isEnd;
+    node.isEnd = true;
+    if(isNew) this.words.add(word);
+    return isNew;
+  }
+
+  search(word) {
+    word = word.toLowerCase();
+    const node = this._traverse(word);
+    return node !== null && node.isEnd;
+  }
+
+  startsWith(prefix) {
+    prefix = prefix.toLowerCase();
+    return this._traverse(prefix) !== null;
+  }
+
+  countPrefix(prefix) {
+    prefix = prefix.toLowerCase();
+    const node = this._traverse(prefix);
+    return node ? node.count : 0;
+  }
+
+  delete(word) {
+    word = word.toLowerCase();
+    const deleted = this._delete(this.root, word, 0);
+    if(deleted) this.words.delete(word);
+    return deleted;
+  }
+
+  autocomplete(prefix) {
+    prefix = prefix.toLowerCase();
+    const node = this._traverse(prefix);
+    if(!node) return [];
+    const results = [];
+    this._dfs(node, prefix, results);
+    return results;
+  }
+
+  _traverse(s) {
+    let node = this.root;
+    for(const ch of s) {
+      if(!node.children[ch]) return null;
+      node = node.children[ch];
+    }
+    return node;
+  }
+
+  _dfs(node, current, results) {
+    if(node.isEnd) results.push(current);
+    for(const ch of Object.keys(node.children).sort())
+      this._dfs(node.children[ch], current + ch, results);
+  }
+
+  _delete(node, word, depth) {
+    if(depth === word.length) {
+      if(!node.isEnd) return false;
+      node.isEnd = false;
+      return Object.keys(node.children).length === 0;
+    }
+    const ch = word[depth];
+    if(!node.children[ch]) return false;
+    const shouldDel = this._delete(node.children[ch], word, depth + 1);
+    if(shouldDel) {
+      delete node.children[ch];
+      return !node.isEnd && Object.keys(node.children).length === 0;
+    }
+    return false;
+  }
+
+  getPathNodes(s) {
+    s = s.toLowerCase();
+    let node = this.root;
+    const path = [node];
+    for(const ch of s) {
+      if(!node.children[ch]) break;
+      node = node.children[ch];
+      path.push(node);
+    }
+    return path;
+  }
+}
+
+const trie = new Trie();
+let lastHighlight = { nodes: new Set(), found: false, partial: false };
+
+/* ══════════════════════════════════════════════
+   LAYOUT — Reingold-Tilford inspired
+══════════════════════════════════════════════ */
+const NODE_R = 18, V_GAP = 58, H_GAP = 12;
+
+function countLeaves(node) {
+  const kids = Object.values(node.children);
+  if(!kids.length) return 1;
+  return kids.reduce((s, c) => s + countLeaves(c), 0);
+}
+
+function assignX(node, xStart) {
+  const kids = Object.values(node.children);
+  if(!kids.length) { node._x = xStart + NODE_R; return xStart + NODE_R*2 + H_GAP; }
+  let cx = xStart;
+  for(const c of kids) cx = assignX(c, cx);
+  const firstKid = kids[0], lastKid = kids[kids.length-1];
+  node._x = (firstKid._x + lastKid._x) / 2;
+  return cx;
+}
+
+function assignY(node, depth) {
+  node._y = 36 + depth * V_GAP;
+  for(const c of Object.values(node.children)) assignY(c, depth+1);
+}
+
+function allNodes(node, acc=[]) { acc.push(node); for(const c of Object.values(node.children)) allNodes(c, acc); return acc; }
+function allEdges(node, acc=[]) { for(const [ch,c] of Object.entries(node.children)) { acc.push({p:node, c, ch}); allEdges(c, acc); } return acc; }
+
+function computeLayout() {
+  assignX(trie.root, 10);
+  assignY(trie.root, 0);
+  const nodes = allNodes(trie.root);
+  const minX = Math.min(...nodes.map(n=>n._x)) - NODE_R - 16;
+  const maxX = Math.max(...nodes.map(n=>n._x)) + NODE_R + 16;
+  const maxY = Math.max(...nodes.map(n=>n._y)) + NODE_R + 24;
+  nodes.forEach(n => n._x -= minX);
+  return { w: maxX - minX + 16, h: Math.max(maxY, 120) };
+}
+
+/* ══════════════════════════════════════════════
+   RENDER SVG
+══════════════════════════════════════════════ */
+function renderTrie(highlightNodes=new Set(), found=true, partial=false) {
+  const { w, h } = computeLayout();
+  const svg = document.getElementById('trie-svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.setAttribute('width', w);
+  svg.setAttribute('style', `min-width:${Math.max(400,w)}px`);
+
+  const nodes = allNodes(trie.root);
+  const edges = allEdges(trie.root);
+  const hlSet = highlightNodes;
+  const hlEdges = new Set();
+  const hlArr = [...hlSet];
+  for(let i=0;i<hlArr.length-1;i++) hlEdges.add(hlArr[i].id+'→'+hlArr[i+1].id);
+
+  svg.innerHTML = '';
+
+  // defs
+  const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+  defs.innerHTML = `
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glow2"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  `;
+  svg.appendChild(defs);
+
+  // edges
+  const edgeG = document.createElementNS('http://www.w3.org/2000/svg','g');
+  edges.forEach(({p,c,ch}) => {
+    const key = p.id+'→'+c.id;
+    const isHl = hlEdges.has(key);
+    const isLast = hlArr[hlArr.length-1]===c && !found;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', p._x); line.setAttribute('y1', p._y);
+    line.setAttribute('x2', c._x); line.setAttribute('y2', c._y);
+    line.setAttribute('stroke', isLast ? '#D64545' : isHl ? '#0F9D63' : 'rgba(27,35,51,0.12)');
+    line.setAttribute('stroke-width', isHl||isLast ? 2 : 0.8);
+    line.setAttribute('class','edge-line');
+
+    const mx = (p._x+c._x)/2, my = (p._y+c._y)/2;
+    const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x', mx+5); lbl.setAttribute('y', my-3);
+    lbl.setAttribute('font-family','JetBrains Mono,monospace');
+    lbl.setAttribute('font-size','9');
+    lbl.setAttribute('fill', isLast ? '#D64545' : isHl ? '#0F9D63' : 'rgba(27,35,51,0.28)');
+    lbl.setAttribute('text-anchor','middle');
+    lbl.textContent = ch;
+
+    edgeG.appendChild(line);
+    edgeG.appendChild(lbl);
+  });
+  svg.appendChild(edgeG);
+
+  // nodes
+  const nodeG = document.createElementNS('http://www.w3.org/2000/svg','g');
+  nodes.filter(n=>n!==trie.root).forEach(n => {
+    const isHl   = hlSet.has(n);
+    const isLast = hlArr[hlArr.length-1]===n;
+    const isErr  = isLast && !found;
+
+    let fill, stroke, textColor;
+    if(isErr)      { fill='rgba(214,69,69,0.12)'; stroke='#D64545'; textColor='#D64545'; }
+    else if(isHl)  { fill='rgba(15,157,99,0.12)'; stroke='#0F9D63'; textColor='#0F9D63'; }
+    else if(n.isEnd){ fill='rgba(47,111,224,0.10)'; stroke='rgba(47,111,224,0.55)'; textColor='#2F6FE0'; }
+    else           { fill='#F4F7FC'; stroke='#C9D3E2'; textColor='#4F5A70'; }
+
+    const r = n.isEnd ? NODE_R+2 : NODE_R;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','node-circle');
+    if(isHl||isErr) g.setAttribute('filter',isErr?'url(#glow2)':'url(#glow)');
+
+    const circ = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circ.setAttribute('cx', n._x); circ.setAttribute('cy', n._y);
+    circ.setAttribute('r', r);
+    circ.setAttribute('fill', fill);
+    circ.setAttribute('stroke', stroke);
+    circ.setAttribute('stroke-width', isHl||isErr ? 1.5 : 0.8);
+
+    // dot for isEnd
+    if(n.isEnd) {
+      const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      dot.setAttribute('cx', n._x+r-4); dot.setAttribute('cy', n._y-r+4);
+      dot.setAttribute('r', 3.5);
+      dot.setAttribute('fill', isHl ? '#0F9D63' : isErr ? '#D64545' : '#2F6FE0');
+      g.appendChild(circ);
+      g.appendChild(dot);
+    } else {
+      g.appendChild(circ);
+    }
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', n._x); txt.setAttribute('y', n._y);
+    txt.setAttribute('text-anchor','middle'); txt.setAttribute('dominant-baseline','central');
+    txt.setAttribute('font-family','JetBrains Mono,monospace');
+    txt.setAttribute('font-size', n.isEnd?'13':'12');
+    txt.setAttribute('font-weight', n.isEnd?'700':'400');
+    txt.setAttribute('fill', textColor);
+    txt.setAttribute('class','node-label');
+    txt.textContent = n.id ? Object.entries(Object.values(trie.root.children.length?trie.root.children:{})) : '';
+
+    // find char for this node
+    const parentEdge = edges.find(e=>e.c===n);
+    txt.textContent = parentEdge ? parentEdge.ch : '?';
+
+    g.appendChild(txt);
+    nodeG.appendChild(g);
+  });
+  // draw root
+  const rcirc = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  rcirc.setAttribute('cx', trie.root._x); rcirc.setAttribute('cy', trie.root._y);
+  rcirc.setAttribute('r', 8);
+  rcirc.setAttribute('fill', '#EAF0FC');
+  rcirc.setAttribute('stroke', '#C9D3E2');
+  rcirc.setAttribute('stroke-width', '0.8');
+  nodeG.appendChild(rcirc);
+
+  svg.appendChild(nodeG);
+
+  // legend
+  const lg = document.createElementNS('http://www.w3.org/2000/svg','g');
+  lg.setAttribute('transform', `translate(10,${h-16})`);
+  const lgItems = [
+    {color:'#C9D3E2', label:'nó interno', end:false},
+    {color:'#2F6FE0', label:'fim de palavra ●', end:true},
+    {color:'#0F9D63', label:'caminho destacado', end:false},
+    {color:'#D64545', label:'não encontrado', end:false},
+  ];
+  let lx=0;
+  lgItems.forEach(({color,label})=>{
+    const g2=document.createElementNS('http://www.w3.org/2000/svg','g');
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',lx+5);c.setAttribute('cy',0);c.setAttribute('r',5);
+    c.setAttribute('fill','none');c.setAttribute('stroke',color);c.setAttribute('stroke-width','1.2');
+    const t2=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t2.setAttribute('x',lx+14);t2.setAttribute('y',0);
+    t2.setAttribute('dominant-baseline','central');
+    t2.setAttribute('font-family','JetBrains Mono,monospace');
+    t2.setAttribute('font-size','9');t2.setAttribute('fill','#6B7280');
+    t2.textContent=label;
+    g2.appendChild(c);g2.appendChild(t2);
+    lg.appendChild(g2);
+    lx+=label.length*5.5+20;
+  });
+  svg.appendChild(lg);
+}
+
+/* ══════════════════════════════════════════════
+   OPERATIONS
+══════════════════════════════════════════════ */
+function getVal(id) { return document.getElementById(id).value.trim().toLowerCase(); }
+
+function doInsert() {
+  const word = getVal('inp-insert');
+  if(!word) return;
+  const isNew = trie.insert(word);
+  const path = trie.getPathNodes(word);
+  highlight(path, true);
+  if(isNew) addLog('insert', `"${word}" inserida`, 'ok');
+  else addLog('insert', `"${word}" já existia`, 'res');
+  updateChips();
+  document.getElementById('inp-insert').value = '';
+}
+
+function doSearch() {
+  const word = getVal('inp-op');
+  if(!word) return;
+  const found = trie.search(word);
+  const path = trie.getPathNodes(word);
+  highlight(path, found, !found);
+  addLog('search', `search("${word}") → ${found}`, found?'ok':'no');
+}
+
+function doPrefix() {
+  const prefix = getVal('inp-op');
+  if(!prefix) return;
+  const ok = trie.startsWith(prefix);
+  const path = trie.getPathNodes(prefix);
+  highlight(path, ok, !ok);
+  addLog('prefix', `starts_with("${prefix}") → ${ok}`, ok?'ok':'no');
+}
+
+function doCount() {
+  const prefix = getVal('inp-op');
+  if(!prefix) return;
+  const n = trie.countPrefix(prefix);
+  const path = trie.getPathNodes(prefix);
+  highlight(path, n>0, n===0);
+  addLog('count', `count_prefix("${prefix}") → ${n}`, 'res');
+}
+
+function doAuto() {
+  const prefix = getVal('inp-op');
+  if(!prefix) return;
+  const res = trie.autocomplete(prefix);
+  const path = trie.getPathNodes(prefix);
+  highlight(path, res.length>0, res.length===0);
+  const msg = res.length ? `[${res.join(', ')}]` : '[] (nenhuma)';
+  addLog('auto', `autocomplete("${prefix}") → ${msg}`, res.length?'res':'no');
+}
+
+function doDelete() {
+  const word = getVal('inp-op');
+  if(!word) return;
+  const ok = trie.delete(word);
+  if(ok) addLog('delete', `"${word}" removida`, 'ok');
+  else addLog('delete', `"${word}" não encontrada`, 'no');
+  updateChips();
+  highlight([], true);
+}
+
+function highlight(pathArr, found, partial=false) {
+  const s = new Set(pathArr);
+  lastHighlight = {nodes: s, found, partial};
+  renderTrie(s, found, partial);
+}
+
+/* ══════════════════════════════════════════════
+   LOG
+══════════════════════════════════════════════ */
+const BADGE_MAP = {insert:'badge-insert',search:'badge-search',delete:'badge-delete',prefix:'badge-prefix',auto:'badge-auto',count:'badge-count'};
+const LABEL_MAP = {insert:'insert',search:'search',delete:'delete',prefix:'starts_with',auto:'autocomplete',count:'count_prefix'};
+
+function addLog(type, msg, status) {
+  const area = document.getElementById('log-area');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  const cls = status === 'ok' ? 'log-ok' : status === 'no' ? 'log-no' : 'log-res';
+  div.innerHTML = `<span class="log-badge ${BADGE_MAP[type]}">${LABEL_MAP[type]}</span><span class="${cls} log-msg">${msg}</span>`;
+  area.prepend(div);
+  while(area.children.length > 40) area.removeChild(area.lastChild);
+}
+
+/* ══════════════════════════════════════════════
+   CHIPS
+══════════════════════════════════════════════ */
+function updateChips() {
+  const wrap = document.getElementById('word-chips');
+  const words = [...trie.words].sort();
+  wrap.innerHTML = words.map(w => `<span class="chip" onclick="chipClick('${w}')">${w}</span>`).join('');
+  document.getElementById('word-count').textContent = words.length;
+}
+
+function chipClick(w) {
+  document.getElementById('inp-op').value = w;
+  const found = trie.search(w);
+  const path = trie.getPathNodes(w);
+  highlight(path, found);
+  addLog('search', `search("${w}") → ${found}`, found?'ok':'no');
+}
+
+/* ══════════════════════════════════════════════
+   COMPLEXITY PANEL
+══════════════════════════════════════════════ */
+const METHODS = [
+  {
+    name: 'insert()',
+    sig: 'insert(word: str) → None',
+    time: 'O(m)', space: 'O(m)',
+    timeDesc: 'onde m = len(word)',
+    spaceDesc: 'pior caso: m novos nós',
+    detail: `
+      <strong>Como funciona:</strong> percorre a trie caractere por caractere, criando nós ausentes. Ao final marca <code>is_end = True</code> e incrementa <code>count</code> em cada nó.<br/><br/>
+      <ul class="step-list">
+        <li>Inicializa <code>node = root</code></li>
+        <li>Para cada char <code>ch</code> em <code>word</code>: cria filho se ausente, avança, incrementa <code>count</code></li>
+        <li>Marca <code>node.is_end = True</code></li>
+      </ul><br/>
+      <strong>Tempo:</strong> exatamente <strong>m iterações</strong>, independente de quantas palavras já existem. Nenhuma comparação de strings, nenhuma colisão.<br/><br/>
+      <strong>Espaço:</strong> O(m) no pior caso — quando nenhum prefixo já existia. Se a palavra compartilha prefixo com outra, o custo amortizado é O(sufixo_novo).
+    `
+  },
+  {
+    name: 'search()',
+    sig: 'search(word: str) → bool',
+    time: 'O(m)', space: 'O(1)',
+    timeDesc: 'onde m = len(word)',
+    spaceDesc: 'sem alocação extra',
+    detail: `
+      <strong>Como funciona:</strong> percorre a trie caractere por caractere. Se em algum passo o filho não existe, retorna <code>False</code>. Ao final, retorna <code>node.is_end</code>.<br/><br/>
+      <ul class="step-list">
+        <li>Chama <code>_traverse(word)</code> internamente</li>
+        <li>Se retornar <code>None</code>: prefixo não existe → <code>False</code></li>
+        <li>Se retornar nó: verifica <code>node.is_end</code></li>
+      </ul><br/>
+      <strong>Diferença crítica vs BST:</strong> numa BST, cada comparação compara strings inteiras em O(m), com O(log n) comparações → O(m·log n). Na trie, cada passo compara <em>um único char</em>.<br/><br/>
+      <strong>O(1) de espaço:</strong> apenas o ponteiro <code>node</code> é mantido; sem pilha, sem recursão.
+    `
+  },
+  {
+    name: 'starts_with()',
+    sig: 'starts_with(prefix) → bool',
+    time: 'O(m)', space: 'O(1)',
+    timeDesc: 'onde m = len(prefix)',
+    spaceDesc: 'sem alocação extra',
+    detail: `
+      <strong>Como funciona:</strong> idêntico a <code>search()</code>, mas <strong>não verifica <code>is_end</code></strong> ao final — apenas confirma que o caminho existe.<br/><br/>
+      <ul class="step-list">
+        <li>Percorre m nós pelos chars do prefixo</li>
+        <li>Se algum filho faltar: retorna <code>False</code></li>
+        <li>Se chegar ao fim do prefixo: retorna <code>True</code></li>
+      </ul><br/>
+      <strong>Caso de uso clássico:</strong> autocompletar em tempo real. A cada keystroke, <code>starts_with()</code> decide se vale buscar completions. Em um HashMap, você precisaria varrer <em>todas as chaves</em> para isso — O(n·m).
+    `
+  },
+  {
+    name: 'count_prefix()',
+    sig: 'count_prefix(prefix) → int',
+    time: 'O(m)', space: 'O(1)',
+    timeDesc: 'onde m = len(prefix)',
+    spaceDesc: 'sem alocação extra',
+    detail: `
+      <strong>Como funciona:</strong> navega até o último nó do prefixo e retorna <code>node.count</code> — que foi incrementado a cada <code>insert()</code> que passou por aquele nó.<br/><br/>
+      <ul class="step-list">
+        <li>Chama <code>_traverse(prefix)</code></li>
+        <li>Se None: retorna 0</li>
+        <li>Caso contrário: retorna <code>node.count</code></li>
+      </ul><br/>
+      <strong>Prerequisito:</strong> o <code>count</code> deve ser mantido durante <code>insert()</code> e decrementado durante <code>delete()</code>. Se não for, a operação custaria O(n) via DFS.<br/><br/>
+      <strong>Sem <code>count</code>:</strong> precisaria de um DFS completo na subárvore → O(k), onde k é o número de nós abaixo.
+    `
+  },
+  {
+    name: 'autocomplete()',
+    sig: 'autocomplete(prefix) → list[str]',
+    time: 'O(m + k)', space: 'O(k)',
+    timeDesc: 'm = prefixo, k = chars das completions',
+    spaceDesc: 'O(k) para armazenar resultados',
+    detail: `
+      <strong>Como funciona:</strong> navega até o nó do prefixo, então executa um <strong>DFS</strong> na subárvore, coletando todas as palavras que terminam abaixo.<br/><br/>
+      <ul class="step-list">
+        <li>_traverse(prefix) → nó do prefixo: O(m)</li>
+        <li>DFS percorre cada nó filho em ordem alfabética</li>
+        <li>Ao encontrar <code>is_end = True</code>, adiciona palavra ao resultado</li>
+      </ul><br/>
+      <strong>Por que O(m + k)?</strong> Os m nós do prefixo são percorridos uma vez. Os k caracteres das completions também são percorridos uma vez. Não há como melhorar: você precisa ler cada char de cada resultado.<br/><br/>
+      <strong>Ordenação gratuita:</strong> o DFS com chaves ordenadas (<code>sorted()</code>) entrega as completions em ordem lexicográfica sem custo adicional de sort.
+    `
+  },
+  {
+    name: 'delete()',
+    sig: 'delete(word: str) → bool',
+    time: 'O(m)', space: 'O(m)',
+    timeDesc: 'onde m = len(word)',
+    spaceDesc: 'O(m) na pilha de recursão',
+    detail: `
+      <strong>3 casos a tratar:</strong><br/><br/>
+      <ul class="step-list">
+        <li><strong>Palavra não existe:</strong> retorna False imediatamente</li>
+        <li><strong>Palavra é prefixo de outra</strong> (ex: "casa" quando "casaco" existe): apenas desmarca <code>is_end</code>, não remove nós</li>
+        <li><strong>Palavra não compartilha sufixo:</strong> recursão pós-ordem remove nós folha de baixo para cima enquanto não houver bifurcação</li>
+      </ul><br/>
+      <strong>Algoritmo recursivo:</strong> desce até depth == len(word), então retorna <code>True</code> se o filho pode ser deletado (sem filhos + is_end = False). Na subida, remove o ponteiro se o filho sinalizou deleção.<br/><br/>
+      <strong>Espaço O(m):</strong> a recursão usa m frames na call stack. Uma versão iterativa reduziria para O(1) mantendo uma lista de nós visitados.
+    `
+  },
+];
+
+let activeMethod = 0;
+
+function buildComplexity() {
+  const inner = document.getElementById('complexity-inner');
+  inner.innerHTML = '';
+  METHODS.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'method-card' + (i===0?' active':'');
+    card.innerHTML = `
+      <div class="method-name">${m.name}</div>
+      <div class="method-sig">${m.sig}</div>
+      <div class="complexity-row">
+        <span class="badge-o time-b">⏱ ${m.time}</span>
+        <span class="badge-o space-b">💾 ${m.space}</span>
+      </div>
+      <div style="font-size:0.68rem;color:var(--muted);margin-top:2px">${m.timeDesc}</div>
+    `;
+    card.onclick = () => selectMethod(i);
+    inner.appendChild(card);
+  });
+
+  const detail = document.createElement('div');
+  detail.className = 'detail-panel';
+  detail.id = 'detail-panel';
+  inner.appendChild(detail);
+  updateDetail(0);
+}
+
+function selectMethod(i) {
+  activeMethod = i;
+  document.querySelectorAll('.method-card').forEach((c,j) => c.classList.toggle('active', i===j));
+  updateDetail(i);
+}
+
+function updateDetail(i) {
+  const m = METHODS[i];
+  document.getElementById('detail-panel').innerHTML = `
+    <div class="detail-title">${m.name} — análise de complexidade</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <span class="badge-o time-b">Tempo: ${m.time} &nbsp;—&nbsp; ${m.timeDesc}</span>
+      <span class="badge-o space-b">Espaço: ${m.space} &nbsp;—&nbsp; ${m.spaceDesc}</span>
+    </div>
+    <div class="detail-text">${m.detail}</div>
+  `;
+}
+
+/* ══════════════════════════════════════════════
+   DEFAULTS & INIT
+══════════════════════════════════════════════ */
+function loadDefaults() {
+  const words = ['casa','casaco','casamento','canto','campo','cama','camarão','bar','barra','barco','bola','bolsa','boa','caça'];
+  words.forEach(w => trie.insert(w));
+  updateChips();
+  renderTrie();
+  addLog('insert', `${words.length} palavras de exemplo carregadas`, 'ok');
+}
+
+function clearAll() {
+  trie.root = new TrieNode();
+  trie.words = new Set();
+  updateChips();
+  renderTrie();
+  addLog('delete', 'trie limpa', 'no');
+}
+
+buildComplexity();
+loadDefaults();
+</script>
+</body>
+</html>

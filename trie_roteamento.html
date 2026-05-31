@@ -3,61 +3,65 @@
 <head>
 <meta charset="UTF-8">
 <title>Roteamento IP com Trie — Longest Prefix Match</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#2196F3;--green:#4CAF50;--orange:#FF9800;--red:#f44336;--yellow:#FDD835;--bg:#F5F5F5;--card:#fff;--border:#E0E0E0;--text:#212121;--muted:#757575}
+:root{--blue:#2F6FE0;--blue-d:#2358BD;--green:#0F9D63;--orange:#C2890B;--red:#D64545;--yellow:#E8A33D;--bg:#EEF1F7;--card:#fff;--card-alt:#EAF0FC;--border:#DDE4EF;--ink:#1B2333;--text:#2B3346;--muted:#6B7280;--slate:#4F5A70;--shadow:0 6px 24px rgba(27,35,51,.06);--mono:'JetBrains Mono',ui-monospace,monospace;--head:'Inter',-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
-header{background:#0D47A1;color:#fff;padding:22px 32px}
-header h1{font-size:20px;font-weight:700}
-header p{font-size:13px;opacity:.85;margin-top:4px}
+body{font-family:var(--mono);background:linear-gradient(135deg,#EEF1F7,#E7ECF6);background-attachment:fixed;color:var(--text)}
+header{background:var(--card);color:var(--ink);padding:22px 32px;border-bottom:1px solid var(--border)}
+header .kicker{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+header .kicker::before{content:"";width:26px;height:2px;background:var(--blue);border-radius:2px}
+header h1{font-family:var(--head);font-size:22px;font-weight:800;letter-spacing:-.01em}
+header p{font-size:13px;color:var(--slate);margin-top:4px}
 .wrap{max-width:1140px;margin:0 auto;padding:20px 16px}
-.bar{background:var(--card);border-radius:10px;padding:16px 20px;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
-.bar label{font-weight:600;white-space:nowrap}
-.btn{padding:8px 20px;background:var(--blue);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer}
-.btn:hover{background:#1976D2}
-.btn:disabled{background:#9E9E9E;cursor:not-allowed}
-.chip{padding:5px 12px;background:#E3F2FD;color:#1565C0;border-radius:16px;font-size:12px;font-family:monospace;cursor:pointer;border:none}
-.chip:hover{background:#BBDEFB}
+.bar{background:var(--card);border-radius:14px;padding:16px 20px;box-shadow:var(--shadow);border:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.bar label{font-weight:700;white-space:nowrap;color:var(--ink)}
+.btn{padding:8px 20px;background:var(--blue);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;font-family:var(--head);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--blue-d)}
+.btn:disabled{background:#AEB6C4;cursor:not-allowed}
+.chip{padding:5px 12px;background:var(--card-alt);color:var(--blue-d);border-radius:16px;font-size:12px;font-family:var(--mono);cursor:pointer;border:1px solid var(--border);transition:all .15s}
+.chip:hover{background:#dbe6fb;border-color:var(--blue)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}}
-.panel{background:var(--card);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden}
-.ph{padding:14px 18px;border-bottom:1px solid #F0F0F0;display:flex;align-items:center;justify-content:space-between}
-.ph h2{font-size:15px;font-weight:700}
-.badge{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700}
-.bl{background:#FFF3E0;color:#E65100}
-.bt{background:#E8F5E9;color:#2E7D32}
+.panel{background:var(--card);border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden}
+.ph{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ph h2{font-size:15px;font-weight:700;font-family:var(--head);color:var(--ink)}
+.badge{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700;font-family:var(--mono)}
+.bl{background:#F7EBD2;color:#9A6B07}
+.bt{background:#D3E7E5;color:var(--green)}
 .pb{padding:14px 16px}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{background:#F5F5F5;padding:8px 10px;text-align:left;font-size:12px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--border)}
-td{padding:8px 10px;border-bottom:1px solid #F5F5F5;transition:background .25s}
+th{background:#F4F7FC;padding:8px 10px;text-align:left;font-size:12px;color:var(--muted);font-weight:600;border-bottom:2px solid var(--border)}
+td{padding:8px 10px;border-bottom:1px solid #EDF1F8;transition:background .25s;color:var(--ink)}
 tr.route-row{transition:all .3s}
-tr.checking td{background:#FFF9C4}
-tr.matched td{background:#E8F5E9}
-tr.winner td{background:#C8E6C9;font-weight:700}
+tr.checking td{background:#FBF3DC}
+tr.matched td{background:#D9EEE2}
+tr.winner td{background:#C3E7D3;font-weight:700}
 tr.nomatch td{opacity:.4}
-.prefix-col{font-family:monospace;font-weight:600}
-.iface-col{color:#1565C0;font-weight:600}
+.prefix-col{font-family:var(--mono);font-weight:600}
+.iface-col{color:var(--blue-d);font-weight:600}
 .steps-col{text-align:center;font-size:18px;min-width:30px}
 svg#rsv{width:100%;height:auto;display:block}
 .node-g circle{transition:fill .3s}
-.rbox{margin-top:14px;border-radius:8px;padding:14px 16px;font-size:14px;min-height:52px;display:flex;align-items:center;gap:10px}
-.rbox.idle{background:#F5F5F5;color:var(--muted)}
-.rbox.found{background:#E8F5E9;border:2px solid var(--green)}
-.rbox.notfound{background:#FFEBEE;border:2px solid var(--red)}
+.rbox{margin-top:14px;border-radius:10px;padding:14px 16px;font-size:14px;min-height:52px;display:flex;align-items:center;gap:10px}
+.rbox.idle{background:#F4F7FC;border:1px solid var(--border);color:var(--muted)}
+.rbox.found{background:#D9EEE2;border:1.5px solid var(--green)}
+.rbox.notfound{background:#FBE5E5;border:1.5px solid var(--red)}
 .result-icon{font-size:24px}
-.result-text strong{font-size:15px}
+.result-text strong{font-size:15px;color:var(--ink)}
 .result-text small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.insight{background:#0D47A1;color:#fff;border-radius:10px;padding:18px 22px}
-.insight h3{font-size:15px;margin-bottom:12px}
+.insight{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:14px;padding:20px 24px;box-shadow:var(--shadow)}
+.insight h3{font-size:16px;margin-bottom:14px;font-family:var(--head);font-weight:800;color:var(--ink)}
 .ig{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.ii{background:rgba(255,255,255,.13);border-radius:8px;padding:12px}
-.ii .m{font-size:26px;font-weight:700}
-.ii .d{font-size:12px;opacity:.85;margin-top:3px}
-.step-label{font-size:10px;fill:#555;font-family:monospace}
+.ii{background:var(--card-alt);border:1px solid var(--border);border-radius:10px;padding:14px}
+.ii .m{font-size:26px;font-weight:800;font-family:var(--head);color:var(--blue)}
+.ii .d{font-size:12px;color:var(--slate);margin-top:4px;line-height:1.5}
+.step-label{font-size:10px;fill:#6B7280;font-family:var(--mono)}
 </style>
 </head>
 <body>
 <header>
+  <div class="kicker">Estrutura de Dados · UFLA</div>
   <h1>Roteamento IP com Trie — Longest Prefix Match</h1>
   <p>Como roteadores encontram a rota mais específica usando uma Trie</p>
 </header>
@@ -153,13 +157,13 @@ function buildRouteSVG(){
     const l=document.createElementNS(ns,"line");
     l.setAttribute("x1",f.x);l.setAttribute("y1",f.y);
     l.setAttribute("x2",t.x);l.setAttribute("y2",t.y);
-    l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","2");
+    l.setAttribute("stroke","#CBD3E0");l.setAttribute("stroke-width","2");
     l.id=`re-${e.f}-${e.t}`;svg.appendChild(l);
     // edge label
     const tx=document.createElementNS(ns,"text");
     tx.setAttribute("x",e.lx);tx.setAttribute("y",e.ly);
     tx.setAttribute("text-anchor","middle");tx.setAttribute("font-size","10");
-    tx.setAttribute("fill","#888");tx.setAttribute("font-family","monospace");
+    tx.setAttribute("fill","#8A93A4");tx.setAttribute("font-family","monospace");
     tx.id=`rl-${e.f}-${e.t}`;tx.textContent=t.label;
     svg.appendChild(tx);
   }
@@ -167,7 +171,7 @@ function buildRouteSVG(){
   for(const [,n] of Object.entries(RNODES)){
     const g=document.createElementNS(ns,"g");g.id=`rn-${n.id}`;g.classList.add("node-g");
     const hasRoute=!!n.route;
-    const fill=n.id==="root"?"#FF9800":hasRoute?"#4CAF50":"#2196F3";
+    const fill=n.id==="root"?"#C2890B":hasRoute?"#0F9D63":"#2F6FE0";
     const r=n.id==="root"?26:22;
 
     const c=document.createElementNS(ns,"circle");
@@ -186,7 +190,7 @@ function buildRouteSVG(){
       const s=document.createElementNS(ns,"text");
       s.setAttribute("x",n.x+r+6);s.setAttribute("y",n.y+1);
       s.setAttribute("dominant-baseline","central");
-      s.setAttribute("font-size","10");s.setAttribute("fill","#555");
+      s.setAttribute("font-size","10");s.setAttribute("fill","#6B7280");
       s.setAttribute("font-family","monospace");s.id=`rs-${n.id}`;
       s.textContent=n.sub;svg.appendChild(s);
     }
@@ -243,7 +247,7 @@ function resetRoute(){
   }
   for(const e of REDGES){
     const l=document.getElementById(`re-${e.f}-${e.t}`);
-    if(l){l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","2");}
+    if(l){l.setAttribute("stroke","#CBD3E0");l.setAttribute("stroke-width","2");}
   }
   document.querySelectorAll(".route-row").forEach(tr=>{
     tr.className="route-row";tr.querySelector(".steps-col").textContent="·";
@@ -268,13 +272,13 @@ function route(ip){
   // Trie animation
   path.forEach((nid,i)=>{
     timers.push(setTimeout(()=>{
-      hlRNode(nid,"#FDD835",nid==="root"?28:24);
+      hlRNode(nid,"#E8A33D",nid==="root"?28:24);
       if(i>0){
         const prev=path[i-1];
-        hlREdge(prev,nid,"#FDD835");
+        hlREdge(prev,nid,"#E8A33D");
       }
       if(RNODES[nid].route){
-        timers.push(setTimeout(()=>hlRNode(nid,"#66BB6A",nid==="root"?28:24),200));
+        timers.push(setTimeout(()=>hlRNode(nid,"#16B074",nid==="root"?28:24),200));
       }
       if(i===path.length-1){
         timers.push(setTimeout(()=>{

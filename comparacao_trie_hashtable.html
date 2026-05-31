@@ -3,61 +3,65 @@
 <head>
 <meta charset="UTF-8">
 <title>Autocomplete: Trie vs Hash Table</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#2196F3;--green:#4CAF50;--orange:#FF9800;--red:#f44336;--yellow:#FDD835;--bg:#F5F5F5;--card:#fff;--border:#E0E0E0;--text:#212121;--muted:#757575}
+:root{--blue:#2F6FE0;--blue-d:#2358BD;--green:#0F9D63;--orange:#C2890B;--red:#D64545;--yellow:#C2890B;--bg:#EEF1F7;--card:#fff;--card-alt:#EAF0FC;--border:#DDE4EF;--ink:#1B2333;--text:#2B3346;--muted:#6B7280;--slate:#4F5A70;--shadow:0 6px 24px rgba(27,35,51,.06);--mono:'JetBrains Mono',ui-monospace,monospace;--head:'Inter',-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
-header{background:#1565C0;color:#fff;padding:22px 32px}
-header h1{font-size:20px;font-weight:700}
-header p{font-size:13px;opacity:.85;margin-top:4px}
+body{font-family:var(--mono);background:linear-gradient(135deg,#EEF1F7,#E7ECF6);background-attachment:fixed;color:var(--text)}
+header{background:var(--card);color:var(--ink);padding:22px 32px;border-bottom:1px solid var(--border)}
+header .kicker{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+header .kicker::before{content:"";width:26px;height:2px;background:var(--blue);border-radius:2px}
+header h1{font-family:var(--head);font-size:22px;font-weight:800;letter-spacing:-.01em}
+header p{font-size:13px;color:var(--slate);margin-top:4px}
 .wrap{max-width:1140px;margin:0 auto;padding:20px 16px}
-.bar{background:var(--card);border-radius:10px;padding:16px 20px;box-shadow:0 2px 6px rgba(0,0,0,.08);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
-.bar label{font-weight:600;white-space:nowrap}
-.bar input{padding:8px 14px;border:2px solid var(--border);border-radius:7px;font-size:16px;font-family:monospace;width:160px;transition:border-color .2s}
+.bar{background:var(--card);border-radius:14px;padding:16px 20px;box-shadow:var(--shadow);border:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.bar label{font-weight:700;white-space:nowrap;color:var(--ink)}
+.bar input{padding:8px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-family:var(--mono);width:160px;transition:border-color .2s;color:var(--ink)}
 .bar input:focus{outline:none;border-color:var(--blue)}
-.btn{padding:8px 20px;background:var(--blue);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:600;cursor:pointer}
-.btn:hover{background:#1976D2}
-.btn:disabled{background:#9E9E9E;cursor:not-allowed}
+.btn{padding:8px 20px;background:var(--blue);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;font-family:var(--head);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--blue-d)}
+.btn:disabled{background:#AEB6C4;cursor:not-allowed}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{padding:5px 12px;background:#E3F2FD;color:#1565C0;border-radius:16px;font-size:12px;font-family:monospace;cursor:pointer}
-.chip:hover{background:#BBDEFB}
+.chip{padding:5px 12px;background:var(--card-alt);color:var(--blue-d);border-radius:16px;font-size:12px;font-family:var(--mono);cursor:pointer;border:1px solid var(--border);transition:all .15s}
+.chip:hover{background:#dbe6fb;border-color:var(--blue)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
 @media(max-width:720px){.grid{grid-template-columns:1fr}}
-.panel{background:var(--card);border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden}
-.ph{padding:14px 18px;border-bottom:1px solid #F0F0F0;display:flex;align-items:center;justify-content:space-between}
-.ph h2{font-size:15px;font-weight:700}
-.badge{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700}
-.bt{background:#E8F5E9;color:#2E7D32}
-.bh{background:#FFF3E0;color:#E65100}
+.panel{background:var(--card);border-radius:14px;box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden}
+.ph{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ph h2{font-size:15px;font-weight:700;font-family:var(--head);color:var(--ink)}
+.badge{padding:3px 10px;border-radius:14px;font-size:11px;font-weight:700;font-family:var(--mono)}
+.bt{background:#D3E7E5;color:var(--green)}
+.bh{background:#F7EBD2;color:#9A6B07}
 .pb{padding:14px 16px}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.li{display:flex;align-items:center;gap:5px;font-size:12px}
+.li{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--slate)}
 .ld{width:12px;height:12px;border-radius:50%}
 svg#trie-svg{width:100%;height:auto;display:block}
-.hash-entry{display:flex;align-items:center;padding:7px 10px;margin:3px 0;border-radius:7px;border:2px solid var(--border);transition:all .25s;font-family:monospace;font-size:14px}
+.hash-entry{display:flex;align-items:center;padding:7px 10px;margin:3px 0;border-radius:8px;border:1.5px solid var(--border);transition:all .25s;font-family:var(--mono);font-size:14px;color:var(--ink)}
 .hash-entry .key{flex:1;font-weight:600}
 .hash-entry .status{font-size:16px;margin-left:6px;min-width:22px;text-align:center}
-.hcheck{background:#FFF9C4;border-color:#F9A825}
-.hmatch{background:#E8F5E9;border-color:var(--green)}
+.hcheck{background:#FBF3DC;border-color:var(--orange)}
+.hmatch{background:#D9EEE2;border-color:var(--green)}
 .hnomatch{opacity:.4}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.sc{background:#F8F9FA;border-radius:7px;padding:10px 14px}
+.sc{background:#F4F7FC;border-radius:8px;padding:10px 14px;border:1px solid var(--border)}
 .sc .lbl{font-size:11px;color:var(--muted);margin-bottom:2px}
-.sc .val{font-size:22px;font-weight:700}
+.sc .val{font-size:22px;font-weight:700;font-family:var(--head);color:var(--ink)}
 .st{border-left:4px solid var(--green)}
 .sh{border-left:4px solid var(--orange)}
-.rbox{margin-top:10px;padding:10px 12px;background:#F0F7FF;border-radius:7px;font-size:13px;min-height:40px}
-.rbox code{background:#DCEEFB;padding:1px 5px;border-radius:3px;font-size:13px}
-.insight{background:#1565C0;color:#fff;border-radius:10px;padding:18px 22px}
-.insight h3{font-size:15px;margin-bottom:12px}
+.rbox{margin-top:10px;padding:10px 12px;background:#F4F7FC;border:1px solid var(--border);border-radius:8px;font-size:13px;min-height:40px}
+.rbox code{background:var(--card-alt);color:var(--blue-d);padding:1px 5px;border-radius:3px;font-size:13px;font-family:var(--mono)}
+.insight{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:14px;padding:20px 24px;box-shadow:var(--shadow)}
+.insight h3{font-size:16px;margin-bottom:14px;font-family:var(--head);font-weight:800;color:var(--ink)}
 .ig{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.ii{background:rgba(255,255,255,.13);border-radius:8px;padding:12px}
-.ii .m{font-size:26px;font-weight:700}
-.ii .d{font-size:12px;opacity:.85;margin-top:3px}
+.ii{background:var(--card-alt);border:1px solid var(--border);border-radius:10px;padding:14px}
+.ii .m{font-size:26px;font-weight:800;font-family:var(--head);color:var(--blue)}
+.ii .d{font-size:12px;color:var(--slate);margin-top:4px;line-height:1.5}
 </style>
 </head>
 <body>
 <header>
+  <div class="kicker">Estrutura de Dados · UFLA</div>
   <h1>Autocomplete: Trie vs Hash Table</h1>
   <p>Veja em tempo real como cada estrutura responde a uma busca por prefixo</p>
 </header>
@@ -82,17 +86,17 @@ svg#trie-svg{width:100%;height:auto;display:block}
       <div class="ph"><h2>🌳 Trie</h2><span class="badge bt">O(m) — tamanho do prefixo</span></div>
       <div class="pb">
         <div class="legend">
-          <div class="li"><div class="ld" style="background:#FF9800"></div>Raiz</div>
-          <div class="li"><div class="ld" style="background:#2196F3"></div>Intermediário</div>
-          <div class="li"><div class="ld" style="background:#4CAF50"></div>Fim de palavra</div>
-          <div class="li"><div class="ld" style="background:#FDD835"></div>Caminho buscado</div>
+          <div class="li"><div class="ld" style="background:#C2890B"></div>Raiz</div>
+          <div class="li"><div class="ld" style="background:#2F6FE0"></div>Intermediário</div>
+          <div class="li"><div class="ld" style="background:#0F9D63"></div>Fim de palavra</div>
+          <div class="li"><div class="ld" style="background:#E8A33D"></div>Caminho buscado</div>
         </div>
         <svg id="trie-svg" viewBox="0 0 560 720" xmlns="http://www.w3.org/2000/svg"></svg>
         <div class="stats">
           <div class="sc st"><div class="lbl">Nós visitados</div><div class="val" id="tsteps">—</div></div>
           <div class="sc st"><div class="lbl">Resultados</div><div class="val" id="tcount">—</div></div>
         </div>
-        <div class="rbox" id="tbox"><em style="color:#999">Digite um prefixo e clique em Buscar</em></div>
+        <div class="rbox" id="tbox"><em style="color:#9AA3B2">Digite um prefixo e clique em Buscar</em></div>
       </div>
     </div>
 
@@ -106,7 +110,7 @@ svg#trie-svg{width:100%;height:auto;display:block}
           <div class="sc sh"><div class="lbl">Verificações</div><div class="val" id="hsteps">—</div></div>
           <div class="sc sh"><div class="lbl">Resultados</div><div class="val" id="hcount">—</div></div>
         </div>
-        <div class="rbox" id="hbox"><em style="color:#999">Digite um prefixo e clique em Buscar</em></div>
+        <div class="rbox" id="hbox"><em style="color:#9AA3B2">Digite um prefixo e clique em Buscar</em></div>
       </div>
     </div>
   </div>
@@ -160,14 +164,14 @@ function buildSVG(){
     const l=document.createElementNS(ns,"line");
     l.setAttribute("x1",na.x);l.setAttribute("y1",na.y);
     l.setAttribute("x2",nb.x);l.setAttribute("y2",nb.y);
-    l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","1.5");
+    l.setAttribute("stroke","#CBD3E0");l.setAttribute("stroke-width","1.5");
     l.id=`e${a}-${b}`;svg.appendChild(l);
   }
   for(const n of NODES){
     const g=document.createElementNS(ns,"g");g.id=`n${n.id}`;
     const c=document.createElementNS(ns,"circle");
     c.setAttribute("cx",n.x);c.setAttribute("cy",n.y);c.setAttribute("r","18");
-    const fill=n.id===0?"#FF9800":n.isEnd?"#4CAF50":"#2196F3";
+    const fill=n.id===0?"#C2890B":n.isEnd?"#0F9D63":"#2F6FE0";
     c.setAttribute("fill",fill);c.setAttribute("data-fill",fill);
     c.setAttribute("stroke","white");c.setAttribute("stroke-width","2");
     const t=document.createElementNS(ns,"text");
@@ -220,7 +224,7 @@ function resetAll(){
   }
   for(const[a,b]of EDGES){
     const l=document.getElementById(`e${a}-${b}`);
-    if(l){l.setAttribute("stroke","#CCCCCC");l.setAttribute("stroke-width","1.5");}
+    if(l){l.setAttribute("stroke","#CBD3E0");l.setAttribute("stroke-width","1.5");}
   }
   document.querySelectorAll(".hash-entry").forEach(el=>{
     el.className="hash-entry";el.querySelector(".status").textContent="·";
@@ -235,8 +239,8 @@ function run(){
   const prefix=document.getElementById("inp").value.toLowerCase().trim();
   const btn=document.getElementById("btn");btn.disabled=true;
   ["tsteps","tcount","hsteps","hcount"].forEach(id=>document.getElementById(id).textContent="—");
-  document.getElementById("tbox").innerHTML='<em style="color:#999">Buscando…</em>';
-  document.getElementById("hbox").innerHTML='<em style="color:#999">Buscando…</em>';
+  document.getElementById("tbox").innerHTML='<em style="color:#9AA3B2">Buscando…</em>';
+  document.getElementById("hbox").innerHTML='<em style="color:#9AA3B2">Buscando…</em>';
   if(!prefix){btn.disabled=false;return;}
 
   const{path,found,words}=trieSearch(prefix);
@@ -245,16 +249,16 @@ function run(){
   // Trie animation
   path.forEach((nid,i)=>{
     timers.push(setTimeout(()=>{
-      hlNode(nid,"#FDD835");
-      if(i>0)hlEdge(path[i-1],nid,"#FDD835");
+      hlNode(nid,"#E8A33D");
+      if(i>0)hlEdge(path[i-1],nid,"#E8A33D");
       document.getElementById("tsteps").textContent=i+1;
       if(i===path.length-1){
         if(found){
           function showSub(id,d){
-            timers.push(setTimeout(()=>hlNode(id,"#66BB6A"),d));
+            timers.push(setTimeout(()=>hlNode(id,"#16B074"),d));
             let nd=d+100;
             for(const cid of Object.values(CHILDREN[id]||{})){
-              hlEdge(id,cid,"#66BB6A");showSub(cid,nd);nd+=80;
+              hlEdge(id,cid,"#16B074");showSub(cid,nd);nd+=80;
             }
           }
           showSub(path[path.length-1],0);
@@ -263,7 +267,7 @@ function run(){
           document.getElementById("tcount").textContent=words.length;
           document.getElementById("tbox").innerHTML=found&&words.length?
             `<strong>Encontradas:</strong> ${words.map(w=>`<code>${w}</code>`).join(", ")}`:
-            `<em style="color:#F44336">Prefixo "${prefix}" não encontrado.</em>`;
+            `<em style="color:#D64545">Prefixo "${prefix}" não encontrado.</em>`;
         },300));
       }
     },i*TSTEP));
@@ -284,7 +288,7 @@ function run(){
           document.getElementById("hcount").textContent=matched.length;
           document.getElementById("hbox").innerHTML=matched.length?
             `<strong>Encontradas:</strong> ${matched.map(w=>`<code>${w}</code>`).join(", ")}`:
-            `<em style="color:#F44336">Nenhuma chave começa com "${prefix}".</em>`;
+            `<em style="color:#D64545">Nenhuma chave começa com "${prefix}".</em>`;
           btn.disabled=false;
         }
       },260));
