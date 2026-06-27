@@ -71,7 +71,7 @@ header {
 }
 .main {
   display: grid;
-  grid-template-rows: 1fr 260px;
+  grid-template-rows: 1fr;
   overflow: hidden;
 }
 
@@ -189,13 +189,55 @@ input[type=text]:focus { border-color: var(--accent); }
 
 /* ── SVG canvas ── */
 .canvas-wrap {
-  overflow: auto;
-  padding: 24px;
+  overflow: hidden;
+  padding: 0;
   position: relative;
 }
 #trie-svg {
   display: block;
-  min-width: 400px;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#trie-svg.dragging { cursor: grabbing; }
+
+/* ── Zoom controls ── */
+.zoom-controls {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 5;
+}
+.zoom-controls button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  color: var(--text);
+  border-radius: 8px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  transition: background .15s, border-color .15s;
+}
+.zoom-controls button:hover {
+  background: var(--bg);
+  border-color: var(--border2);
+}
+.zoom-level {
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--muted);
+  user-select: none;
 }
 
 /* ── Complexity panel ── */
@@ -375,14 +417,13 @@ input[type=text]:focus { border-color: var(--accent); }
   <!-- ── MAIN ── -->
   <div class="main">
     <div class="canvas-wrap" id="canvas-wrap">
-      <svg id="trie-svg" viewBox="0 0 800 400"></svg>
-    </div>
-
-    <!-- ── COMPLEXITY ── -->
-    <div class="complexity-panel">
-      <div class="complexity-inner" id="complexity-inner">
-        <!-- filled by JS -->
+      <div class="zoom-controls">
+        <button onclick="zoomBy(1.2)" title="Aproximar">+</button>
+        <button onclick="zoomBy(1/1.2)" title="Afastar">−</button>
+        <button onclick="resetView()" title="Centralizar / ajustar">⊙</button>
+        <div class="zoom-level" id="zoom-level">100%</div>
       </div>
+      <svg id="trie-svg" viewBox="0 0 800 400"></svg>
     </div>
   </div>
 </div>
@@ -539,14 +580,87 @@ function computeLayout() {
 }
 
 /* ══════════════════════════════════════════════
+   VIEW (pan + zoom)
+══════════════════════════════════════════════ */
+const view = { tx:0, ty:0, scale:1, init:false, contentW:0, contentH:0, viewW:0, viewH:0 };
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+function centerView() {
+  const padX = 60, padY = 50;
+  const s = Math.min((view.viewW - padX) / view.contentW, (view.viewH - padY) / view.contentH);
+  view.scale = clamp(s, 0.3, 1.4);
+  view.tx = (view.viewW - view.contentW * view.scale) / 2;
+  view.ty = (view.viewH - view.contentH * view.scale) / 2;
+}
+
+function applyView() {
+  const vp = document.getElementById('viewport');
+  if(vp) vp.setAttribute('transform', `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+  const zl = document.getElementById('zoom-level');
+  if(zl) zl.textContent = Math.round(view.scale * 100) + '%';
+}
+
+function zoomBy(factor, cx, cy) {
+  if(cx === undefined) { cx = view.viewW / 2; cy = view.viewH / 2; }
+  const newScale = clamp(view.scale * factor, 0.2, 4);
+  const k = newScale / view.scale;
+  view.tx = cx - (cx - view.tx) * k;
+  view.ty = cy - (cy - view.ty) * k;
+  view.scale = newScale;
+  applyView();
+}
+
+function resetView() { centerView(); applyView(); }
+
+function initCanvasInteractions() {
+  const svg = document.getElementById('trie-svg');
+  // wheel zoom toward the cursor
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = svg.getBoundingClientRect();
+    zoomBy(e.deltaY < 0 ? 1.1 : 1/1.1, e.clientX - rect.left, e.clientY - rect.top);
+  }, { passive:false });
+  // drag to pan
+  let dragging = false, lx = 0, ly = 0;
+  svg.addEventListener('pointerdown', (e) => {
+    dragging = true; lx = e.clientX; ly = e.clientY;
+    svg.classList.add('dragging'); svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if(!dragging) return;
+    view.tx += e.clientX - lx; view.ty += e.clientY - ly;
+    lx = e.clientX; ly = e.clientY;
+    applyView();
+  });
+  const endDrag = () => { dragging = false; svg.classList.remove('dragging'); };
+  svg.addEventListener('pointerup', endDrag);
+  svg.addEventListener('pointercancel', endDrag);
+  // keep the viewBox in sync with the container on resize
+  let rt;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => renderTrie(), 120); });
+}
+
+/* ══════════════════════════════════════════════
    RENDER SVG
 ══════════════════════════════════════════════ */
 function renderTrie(highlightNodes=new Set(), found=true, partial=false) {
   const { w, h } = computeLayout();
   const svg = document.getElementById('trie-svg');
-  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  svg.setAttribute('width', w);
-  svg.setAttribute('style', `min-width:${Math.max(400,w)}px`);
+  const wrap = document.getElementById('canvas-wrap');
+  const cw = wrap.clientWidth || 800;
+  const ch = wrap.clientHeight || 400;
+  svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`);
+  svg.removeAttribute('width');
+  svg.removeAttribute('style');
+
+  // content size + container size, used to center / fit the tree
+  view.contentW = w; view.contentH = h;
+  view.viewW = cw; view.viewH = ch;
+  if(!view.init) { centerView(); view.init = true; }
+
+  // viewport group holds the whole tree and receives the pan/zoom transform
+  const viewport = document.createElementNS('http://www.w3.org/2000/svg','g');
+  viewport.setAttribute('id','viewport');
 
   const nodes = allNodes(trie.root);
   const edges = allEdges(trie.root);
@@ -591,7 +705,7 @@ function renderTrie(highlightNodes=new Set(), found=true, partial=false) {
     edgeG.appendChild(line);
     edgeG.appendChild(lbl);
   });
-  svg.appendChild(edgeG);
+  viewport.appendChild(edgeG);
 
   // nodes
   const nodeG = document.createElementNS('http://www.w3.org/2000/svg','g');
@@ -657,11 +771,15 @@ function renderTrie(highlightNodes=new Set(), found=true, partial=false) {
   rcirc.setAttribute('stroke-width', '0.8');
   nodeG.appendChild(rcirc);
 
-  svg.appendChild(nodeG);
+  viewport.appendChild(nodeG);
 
-  // legend
+  // apply current pan/zoom and mount the tree
+  viewport.setAttribute('transform', `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+  svg.appendChild(viewport);
+
+  // legend — anchored to the container (screen space), not affected by zoom
   const lg = document.createElementNS('http://www.w3.org/2000/svg','g');
-  lg.setAttribute('transform', `translate(10,${h-16})`);
+  lg.setAttribute('transform', `translate(12,${ch-14})`);
   const lgItems = [
     {color:'#C9D3E2', label:'nó interno', end:false},
     {color:'#2F6FE0', label:'fim de palavra ●', end:true},
@@ -963,7 +1081,7 @@ function clearAll() {
   addLog('delete', 'trie limpa', 'no');
 }
 
-buildComplexity();
+initCanvasInteractions();
 loadDefaults();
 </script>
 </body>
